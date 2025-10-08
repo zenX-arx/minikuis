@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis Berbatas Waktu</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for aesthetic enhancements */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+        }
+        .quiz-container {
+            min-height: 100vh;
+        }
+        .option-button {
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .option-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.15);
+        }
+        .correct {
+            background-color: #34d399; /* Green 400 */
+        }
+        .incorrect {
+            background-color: #f87171; /* Red 400 */
+        }
+        /* Ensure Arabic text is readable and centered */
+        #question-text {
+            direction: rtl; /* Right-to-Left for Arabic */
+            unicode-bidi: embed;
+            font-size: 3rem; /* Larger font for main question */
+            font-weight: 800;
+        }
+        @media (min-width: 768px) {
+             #question-text {
+                font-size: 4rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="quiz-app" class="quiz-container flex flex-col items-center justify-center p-4">
+
+    <!-- Card Container -->
+    <div class="w-full max-w-lg bg-white p-6 md:p-10 rounded-xl shadow-2xl border-b-4 border-indigo-500">
+        
+        <h1 class="text-3xl font-extrabold text-center text-gray-800 mb-6">Kuis Kosakata Berbatas Waktu</h1>
+        
+        <!-- Timer Display -->
+        <div class="text-center mb-6">
+            <p class="text-lg font-medium text-red-600">Sisa Waktu:</p>
+            <p id="timer-display" class="text-4xl font-bold text-red-700">01:30</p>
+        </div>
+
+        <!-- Score and Progress -->
+        <div class="flex justify-between text-sm font-medium text-indigo-600 mb-6 border-t pt-4">
+            <span id="score-display">Skor: 0</span>
+            <span id="progress-display">Soal 0 / 0</span>
+        </div>
+
+        <!-- Question Display (Arabic Word) -->
+        <div id="question-area" class="text-center mb-10">
+            <p id="question-text" class="text-4xl md:text-5xl font-black text-gray-900 leading-snug">
+                <!-- Soal akan muncul di sini -->
+                Memuat Soal...
+            </p>
+            <p class="text-base text-gray-500 font-medium mt-2">Pilih terjemahan yang benar</p>
+        </div>
+
+        <!-- Options (A & B) -->
+        <div id="options-area" class="flex flex-col space-y-4 md:flex-row md:space-y-0 md:space-x-6 justify-center">
+            <!-- Tombol A -->
+            <button id="option-a-btn" data-value="" class="option-button w-full md:w-1/2 p-4 text-2xl font-bold bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 focus:outline-none focus:ring-4 focus:ring-indigo-300 transform active:scale-95">
+                A
+            </button>
+            <!-- Tombol B -->
+            <button id="option-b-btn" data-value="" class="option-button w-full md:w-1/2 p-4 text-2xl font-bold bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 focus:outline-none focus:ring-4 focus:ring-indigo-300 transform active:scale-95">
+                B
+            </button>
+        </div>
+
+        <!-- Feedback Message -->
+        <p id="feedback-message" class="text-center mt-6 text-xl font-semibold h-8"></p>
+
+        <!-- Restart Button (Hidden initially) -->
+        <button id="restart-btn" class="hidden mt-8 w-full py-3 bg-pink-500 text-white font-bold text-lg rounded-lg hover:bg-pink-600 focus:outline-none focus:ring-4 focus:ring-pink-300 transition-colors">
+            Mulai Lagi
+        </button>
+
+    </div>
+    <!-- Footer for mobile-friendly spacing -->
+    <div class="h-12"></div>
+
+</div>
+
+<script>
+    // Data Kuis: Kosakata Bahasa Arab Sederhana
+    const questionsData = [
+        { q: 'كِتَابٌ', a: 'Buku', d: 'Pensil' },
+        { q: 'بَابٌ', a: 'Pintu', d: 'Jendela' },
+        { q: 'قَلَمٌ', a: 'Pensil', d: 'Meja' },
+        { q: 'شَمْسٌ', a: 'Matahari', d: 'Bulan' },
+        { q: 'نَجْمٌ', a: 'Bintang', d: 'Awan' },
+        { q: 'سَمَاءٌ', a: 'Langit', d: 'Bumi' },
+        { q: 'وَلَدٌ', a: 'Anak Laki-laki', d: 'Anak Perempuan' },
+        { q: 'بَيْتٌ', a: 'Rumah', d: 'Sekolah' },
+        { q: 'تُفَّاحَةٌ', a: 'Apel', d: 'Jeruk' },
+        { q: 'مَاءٌ', a: 'Air', d: 'Susu' }
+    ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let totalQuestions = questionsData.length;
+    let quizActive = true;
+    let timerInterval = null;
+    
+    // Total waktu dalam detik (90 detik = 1 menit 30 detik)
+    const TOTAL_TIME_SECONDS = 90; 
+    let timeLeft = TOTAL_TIME_SECONDS;
+
+    // Elemen DOM
+    const questionText = document.getElementById('question-text');
+    const optionABtn = document.getElementById('option-a-btn');
+    const optionBBtn = document.getElementById('option-b-btn');
+    const scoreDisplay = document.getElementById('score-display');
+    const progressDisplay = document.getElementById('progress-display');
+    const feedbackMessage = document.getElementById('feedback-message');
+    const restartBtn = document.getElementById('restart-btn');
+    const optionsArea = document.getElementById('options-area');
+    const timerDisplay = document.getElementById('timer-display');
+
+    // --- FUNGSI TIMER ---
+
+    function startTimer() {
+        // Hentikan timer yang mungkin berjalan sebelumnya
+        if (timerInterval) clearInterval(timerInterval);
+        
+        timeLeft = TOTAL_TIME_SECONDS;
+        updateTimerDisplay();
+
+        timerInterval = setInterval(() => {
+            if (!quizActive) {
+                clearInterval(timerInterval);
+                return;
+            }
+
+            timeLeft--;
+            updateTimerDisplay();
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                endQuiz(true); // Kuis berakhir karena waktu habis
+            }
+        }, 1000);
+    }
+
+    function updateTimerDisplay() {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        timerDisplay.textContent = formattedTime;
+
+        // Beri peringatan visual saat waktu hampir habis
+        if (timeLeft <= 10 && timeLeft > 0) {
+            timerDisplay.classList.add('animate-pulse');
+            timerDisplay.classList.remove('text-red-700');
+            timerDisplay.classList.add('text-red-900');
+        } else {
+             timerDisplay.classList.remove('animate-pulse');
+             timerDisplay.classList.remove('text-red-900');
+             timerDisplay.classList.add('text-red-700');
+        }
+    }
+
+
+    // --- FUNGSI KUIS UTAMA ---
+
+    // Fungsi untuk mengacak urutan dua opsi
+    function shuffleOptions(correctAnswer, wrongAnswer) {
+        const options = [
+            { label: 'A', value: correctAnswer, isCorrect: true },
+            { label: 'B', value: wrongAnswer, isCorrect: false }
+        ];
+
+        if (Math.random() > 0.5) {
+            [options[0], options[1]] = [options[1], options[0]];
+        }
+        return options;
+    }
+
+    // Fungsi untuk menampilkan soal
+    function displayQuestion() {
+        if (!quizActive) return;
+
+        if (currentQuestionIndex >= totalQuestions) {
+            endQuiz(false); // Kuis berakhir karena semua soal selesai
+            return;
+        }
+
+        const qData = questionsData[currentQuestionIndex];
+        
+        // Reset tampilan
+        optionABtn.disabled = false;
+        optionBBtn.disabled = false;
+        optionABtn.classList.remove('correct', 'incorrect');
+        optionBBtn.classList.remove('correct', 'incorrect');
+        optionABtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+        optionBBtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+        feedbackMessage.textContent = '';
+        restartBtn.classList.add('hidden');
+
+        // Tampilkan Pertanyaan (Kata Arab)
+        questionText.textContent = qData.q;
+        progressDisplay.textContent = `Soal ${currentQuestionIndex + 1} / ${totalQuestions}`;
+
+        // Acak dan Tampilkan Opsi (Terjemahan Indonesia)
+        const shuffled = shuffleOptions(qData.a, qData.d);
+
+        optionABtn.textContent = `A: ${shuffled[0].value}`;
+        optionABtn.dataset.value = shuffled[0].value;
+        optionABtn.dataset.isCorrect = shuffled[0].isCorrect;
+
+        optionBBtn.textContent = `B: ${shuffled[1].value}`;
+        optionBBtn.dataset.value = shuffled[1].value;
+        optionBBtn.dataset.isCorrect = shuffled[1].isCorrect;
+    }
+
+    // Fungsi untuk memeriksa jawaban
+    function checkAnswer(selectedButton) {
+        if (!quizActive) return;
+
+        const isCorrect = selectedButton.dataset.isCorrect === 'true';
+        
+        // Nonaktifkan tombol setelah memilih
+        optionABtn.disabled = true;
+        optionBBtn.disabled = true;
+
+        if (isCorrect) {
+            score++;
+            selectedButton.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+            selectedButton.classList.add('correct');
+            feedbackMessage.textContent = 'صَحِيحٌ (Benar)! 🎉';
+        } else {
+            selectedButton.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+            selectedButton.classList.add('incorrect');
+            feedbackMessage.textContent = 'خَطَأٌ (Salah). Coba lagi!';
+            
+            // Tampilkan jawaban yang benar
+            const correctBtn = Array.from(optionsArea.children).find(btn => btn.dataset.isCorrect === 'true');
+            if (correctBtn) {
+                correctBtn.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+                correctBtn.classList.add('correct');
+            }
+        }
+        
+        scoreDisplay.textContent = `Skor: ${score}`;
+
+        // Lanjut ke soal berikutnya setelah jeda singkat
+        setTimeout(() => {
+            currentQuestionIndex++;
+            displayQuestion();
+        }, 1200); // Jeda 1.2 detik
+    }
+
+    // Fungsi untuk mengakhiri kuis
+    function endQuiz(timeUp = false) {
+        quizActive = false;
+        clearInterval(timerInterval); // Hentikan timer!
+
+        if (timeUp) {
+            questionText.textContent = `Waktu Habis!`;
+            feedbackMessage.textContent = `Skor Akhir Anda: ${score} dari ${totalQuestions} soal.`;
+        } else {
+            questionText.textContent = `اِنْتَهَى! (Selesai!)`;
+            feedbackMessage.textContent = `Anda mendapatkan ${score} dari ${totalQuestions} soal dalam ${TOTAL_TIME_SECONDS - timeLeft} detik. Hebat!`;
+        }
+        
+        optionsArea.innerHTML = ''; // Hapus tombol opsi
+        progressDisplay.textContent = '';
+        restartBtn.classList.remove('hidden');
+    }
+
+    // Fungsi untuk memulai ulang kuis
+    function restartQuiz() {
+        currentQuestionIndex = 0;
+        score = 0;
+        quizActive = true;
+        
+        scoreDisplay.textContent = 'Skor: 0';
+        // Kembalikan tombol opsi
+        optionsArea.innerHTML = '';
+        optionsArea.appendChild(optionABtn);
+        optionsArea.appendChild(optionBBtn);
+        
+        // Mulai Timer dan Tampilkan Soal
+        startTimer();
+        displayQuestion();
+    }
+
+    // Event Listeners
+    optionABtn.addEventListener('click', () => checkAnswer(optionABtn));
+    optionBBtn.addEventListener('click', () => checkAnswer(optionBBtn));
+    restartBtn.addEventListener('click', restartQuiz);
+
+    // Mulai Kuis saat DOM dimuat
+    document.addEventListener('DOMContentLoaded', restartQuiz); // Panggil restart untuk memulai timer
+
+</script>
+
+</body>
+</html>
+
